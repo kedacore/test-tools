@@ -6,6 +6,7 @@ on:
     paths:
       - "e2e/images/**"
       - "Makefile"
+      - ".github/workflows/main.yml"
 
 jobs:
   validate:

@@ -6,6 +6,7 @@ on:
     paths:
       - "k6-runner/**"
       - "Makefile"
+      - ".github/workflows/keda-k6-runner.yaml"
 
 jobs:
   generate:

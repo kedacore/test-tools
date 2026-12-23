@@ -6,6 +6,7 @@ on:
     paths:
       - "tools/**"
       - "Makefile"
+      - ".github/workflows/keda-tools.yaml"
 
 jobs:
   generate:
