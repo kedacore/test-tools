@@ -16,20 +16,6 @@ jobs:
       contents: read
       packages: write
     steps:
-      - name: Maximize build space
-        uses: easimon/maximize-build-space@master
-        with:
-          build-mount-path: /var/lib/docker/
-          # keep more room on / for the runner logs and containerd, the e2e images are big
-          root-reserve-mb: "6144"
-          remove-dotnet: "true"
-          remove-android: "true"
-          remove-haskell: "true"
-          remove-codeql: "true"
-          remove-docker-images: "true"
-      - name: Restart docker
-        run: sudo service docker restart
-
       - name: Disk usage before build
         run: df -h
 
@@ -52,9 +38,10 @@ jobs:
 
       - name: Start disk monitor
         # the runner can die without step logs when / fills up, so sample usage to a file
-        # on the big docker volume and publish it afterwards
+        # and publish it afterwards
         run: |
-          mkdir -p /var/lib/docker/diag
+          sudo mkdir -p /var/lib/docker/diag
+          sudo chown -R "$USER" /var/lib/docker/diag
           nohup bash -c 'while true; do
             { date; df -h; sudo du -xh / --max-depth=3 2>/dev/null | sort -h | tail -15; echo; } >> /var/lib/docker/diag/disk.log
             sleep 10
