@@ -37,14 +37,13 @@ jobs:
         uses: docker/setup-buildx-action@v2
 
       - name: Start disk monitor
-        # the runner can die without step logs when / fills up, so sample usage to a file
-        # and publish it afterwards
+        # lightweight sampler of the free space on / (and /mnt) every 5s, to know how close
+        # the build gets to filling the runner disk. It lives in RUNNER_TEMP so the
+        # artifact upload can read it (/var/lib/docker is not traversable by the runner user)
         run: |
-          sudo mkdir -p /var/lib/docker/diag
-          sudo chown -R "$USER" /var/lib/docker/diag
           nohup bash -c 'while true; do
-            { date; df -h; sudo du -xh / --max-depth=3 2>/dev/null | sort -h | tail -15; echo; } >> /var/lib/docker/diag/disk.log
-            sleep 10
+            echo "$(date +%s) root_avail_mb=$(df -BM --output=avail / | tail -1 | tr -dc 0-9) mnt_avail_mb=$(df -BM --output=avail /mnt | tail -1 | tr -dc 0-9)" >> "$RUNNER_TEMP/disk.log"
+            sleep 5
           done' >/dev/null 2>&1 &
 
       - name: e2e-images
@@ -55,12 +54,21 @@ jobs:
         run: |
           df -h
           docker system df || true
-          tail -n 80 /var/lib/docker/diag/disk.log || true
+          {
+            echo "### Disk usage during e2e-images"
+            if [ -s "$RUNNER_TEMP/disk.log" ]; then
+              awk '{split($2,r,"=");split($3,m,"="); rv=r[2]+0; mv=m[2]+0;
+                    if(NR==1){first=rv;min=rv;mmin=mv} if(rv<min)min=rv; if(mv<mmin)mmin=mv}
+                    END{printf "- free on / at start: %d MB\n- min free on /: %d MB\n- min free on /mnt: %d MB\n", first, min, mmin}' "$RUNNER_TEMP/disk.log"
+            else
+              echo "no samples"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload disk monitor log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: disk-monitor
-          path: /var/lib/docker/diag/disk.log
+          path: ${{ runner.temp }}/disk.log
           if-no-files-found: ignore
