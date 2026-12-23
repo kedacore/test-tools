@@ -16,6 +16,8 @@ jobs:
         uses: easimon/maximize-build-space@master
         with:
           build-mount-path: /var/lib/docker/
+          # keep more room on / for the runner logs and containerd, the e2e images are big
+          root-reserve-mb: "6144"
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
@@ -23,6 +25,9 @@ jobs:
           remove-docker-images: "true"
       - name: Restart docker
         run: sudo service docker restart
+
+      - name: Disk usage before build
+        run: df -h
 
       - name: Check out code
         uses: actions/checkout@v1
@@ -49,3 +54,9 @@ jobs:
 
       - name: e2e-images
         run: make e2e-images
+
+      - name: Disk usage after build
+        if: always()
+        run: |
+          df -h
+          docker system df || true
