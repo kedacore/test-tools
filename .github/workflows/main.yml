@@ -52,6 +52,16 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
 
+      - name: Start disk monitor
+        # the runner can die without step logs when / fills up, so sample usage to a file
+        # on the big docker volume and publish it afterwards
+        run: |
+          mkdir -p /var/lib/docker/diag
+          nohup bash -c 'while true; do
+            { date; df -h; sudo du -xh / --max-depth=3 2>/dev/null | sort -h | tail -15; echo; } >> /var/lib/docker/diag/disk.log
+            sleep 10
+          done' >/dev/null 2>&1 &
+
       - name: e2e-images
         run: make e2e-images
 
@@ -60,3 +70,12 @@ jobs:
         run: |
           df -h
           docker system df || true
+          tail -n 80 /var/lib/docker/diag/disk.log || true
+
+      - name: Upload disk monitor log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disk-monitor
+          path: /var/lib/docker/diag/disk.log
+          if-no-files-found: ignore
